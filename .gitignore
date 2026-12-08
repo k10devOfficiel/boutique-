@@ -1,0 +1,11 @@
+# Contient les mots de passe : ne jamais l'envoyer sur GitHub
+config/config.php
+
+# Photos envoyées par le vendeur (les photos de démo restent)
+uploads/*
+!uploads/.htaccess
+!uploads/demo-*
+!uploads/aucune-photo.png
+
+# Fichiers de génération des données de démo
+database/images.json

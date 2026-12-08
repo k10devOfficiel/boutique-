@@ -1,0 +1,5 @@
+# Les photos envoyées ne sont jamais exécutées comme du code
+<FilesMatch "\.(php|phtml|php[0-9]|phar|cgi|pl|py|sh|htaccess)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes
