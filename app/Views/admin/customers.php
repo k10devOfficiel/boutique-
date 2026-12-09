@@ -34,7 +34,19 @@
 
   <?php if ($choisi): ?>
     <section class="card">
-      <h2 class="card-title">Commandes de <?= e($choisi['nom']) ?></h2>
+      <h2 class="card-title"><?= e($choisi['nom']) ?></h2>
+      <p class="muted small"><?= e(tel_fr($choisi['telephone'])) ?>, inscrit le <?= date_fr($choisi['created_at'], false) ?></p>
+      <?php if ($nouveauCode): ?>
+        <div class="note">
+          <p>Mot de passe provisoire : <strong class="code-big"><?= e($nouveauCode) ?></strong></p>
+          <a class="btn btn-sm btn-wa" target="_blank" rel="noopener" href="<?= e(whatsapp_link($choisi['telephone'], "Bonjour {$choisi['nom']}, voici ton mot de passe provisoire : {$nouveauCode}\nConnecte-toi avec ton numéro, puis change-le dans « Mon compte ».")) ?>"><?= icon_whatsapp(16) ?> Envoyer au client</a>
+        </div>
+      <?php else: ?>
+        <form class="reset-form" method="post" action="<?= admin_url('clients/' . $choisi['id'] . '/mot-de-passe') ?>" data-confirm="Créer un mot de passe provisoire pour <?= e($choisi['nom']) ?> ? L'ancien ne marchera plus.">
+          <?= csrf_field() ?><button class="btn btn-sm btn-ghost" type="submit"><?= icon('lock', 15) ?> Mot de passe oublié</button>
+        </form>
+      <?php endif; ?>
+      <h3 class="card-sub">Ses commandes</h3>
       <?php if (!$selection): ?><p class="muted">Pas encore de commande.</p><?php endif; ?>
       <ul class="client-orders">
         <?php foreach ($selection as $o): ?>

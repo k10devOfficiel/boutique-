@@ -1,0 +1,3 @@
+GSAP 3.15.1 (gsap, ScrollTrigger, SplitText)
+Licence : GSAP Standard "No Charge" License, https://gsap.com/standard-license
+Gratuit, y compris pour un usage commercial.

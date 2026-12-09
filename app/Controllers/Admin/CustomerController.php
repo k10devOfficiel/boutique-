@@ -20,6 +20,26 @@ final class CustomerController extends AdminController
             'q' => $q,
             'choisi' => $id ? Account::find($id) : null,
             'selection' => $id ? Account::orders($id) : [],
+            'nouveauCode' => $_SESSION['code_client'][$id] ?? null,
         ]);
+        unset($_SESSION['code_client']);
+    }
+
+    /**
+     * Mot de passe oublié : le client écrit sur WhatsApp, le vendeur génère un code
+     * provisoire de 6 chiffres et le lui envoie. Le client le change dans « Mon compte ».
+     */
+    public function resetPassword(int $id): void
+    {
+        $this->requirePost();
+        $client = Account::find($id);
+        if (!$client) {
+            redirect(admin_url('clients'));
+        }
+        $code = (string) random_int(100000, 999999);
+        Account::setPassword($id, $code);
+        $_SESSION['code_client'] = [$id => $code];
+        flash('Nouveau mot de passe provisoire créé pour ' . $client['nom'] . '.');
+        redirect(admin_url('clients', ['id' => $id]));
     }
 }

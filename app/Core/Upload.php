@@ -60,7 +60,11 @@ final class Upload
                 'image/png' => imagecreatefrompng($f['tmp_name']),
                 'image/webp' => imagecreatefromwebp($f['tmp_name']),
             };
+            imagealphablending($source, false);
+            imagesavealpha($source, true);
             $image = imagescale($source, UPLOAD_MAX_WIDTH, (int) round($hauteur * UPLOAD_MAX_WIDTH / $largeur));
+            imagealphablending($image, false);
+            imagesavealpha($image, true); // garde la transparence des photos détourées
             $ok = match ($type) {
                 'image/jpeg' => imagejpeg($image, $destination, 82),
                 'image/png' => imagepng($image, $destination, 8),

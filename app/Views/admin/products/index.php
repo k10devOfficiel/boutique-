@@ -23,7 +23,7 @@
   <?php else: ?>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Produit</th><th>Catégorie</th><th class="right">Prix</th><th class="right">Stock</th><th class="right">Ventes</th><th>Visible</th><th>Vedette</th></tr></thead>
+        <thead><tr><th>Produit</th><th>Catégorie</th><th class="right">Prix</th><th class="right">Stock</th><th class="right">Ventes</th><th>Visible</th><th>Vedette</th><th>Statut</th></tr></thead>
         <tbody>
           <?php foreach ($produits as $p): $stock = (int) $p['stock_total']; ?>
             <tr>
@@ -40,6 +40,7 @@
                 <form method="post" action="<?= admin_url('produits/' . $p['id'] . '/basculer') ?>"><?= csrf_field() ?><input type="hidden" name="champ" value="en_vedette">
                   <button class="star <?= $p['en_vedette'] ? 'is-on' : '' ?>" type="submit" aria-label="Mettre en vedette"><?= icon('star', 18) ?></button></form>
               </td>
+              <td><a class="icon-btn wa" href="<?= admin_url('statuts', ['id' => $p['id']]) ?>" aria-label="Préparer le statut WhatsApp de <?= e($p['nom']) ?>" title="Statut WhatsApp"><?= icon_whatsapp(18) ?></a></td>
             </tr>
           <?php endforeach; ?>
         </tbody>

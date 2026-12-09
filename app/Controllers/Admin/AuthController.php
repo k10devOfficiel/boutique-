@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Core\Auth;
+use App\Core\Throttle;
 use App\Core\Controller;
 use App\Core\Database;
 
@@ -27,17 +28,21 @@ final class AuthController extends Controller
     {
         $this->requirePost();
 
-        // Freine les essais de mots de passe à la chaîne
-        $_SESSION['essais'] = ($_SESSION['essais'] ?? 0) + 1;
-        if ($_SESSION['essais'] > 5) {
-            sleep(min(5, $_SESSION['essais'] - 5));
+        // Freine les essais de mots de passe à la chaîne : 5 échecs par compte ou 20 par adresse IP en 15 minutes
+        $identifiant = mb_strtolower($this->input('identifiant'));
+        $cles = ['admin:' . $identifiant, 'admin-ip:' . Throttle::ip()];
+        if (Throttle::tooMany($cles[0], 5, 15) || Throttle::tooMany($cles[1], 20, 15)) {
+            flash('Trop d\'essais. Réessaie dans 15 minutes.', 'erreur');
+            redirect(admin_url('connexion'));
         }
 
         if (Auth::attempt($this->input('identifiant'), (string) ($_POST['mot_de_passe'] ?? ''))) {
-            $_SESSION['essais'] = 0;
+            Throttle::clear($cles[0]);
             flash('Bienvenue !');
             redirect(admin_url());
         }
+        Throttle::hit($cles[0]);
+        Throttle::hit($cles[1]);
         flash('Identifiant ou mot de passe incorrect.', 'erreur');
         keep_old(['identifiant' => $this->input('identifiant')]);
         redirect(admin_url('connexion'));

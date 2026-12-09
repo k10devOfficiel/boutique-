@@ -1,1 +1,2 @@
+# Dossier interne : jamais accessible depuis le navigateur (même sans mod_rewrite)
 Require all denied

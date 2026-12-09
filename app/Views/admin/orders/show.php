@@ -4,13 +4,6 @@ use App\Models\Receipt;
 
 $suivants = Order::SUIVANTS[$commande['statut']];
 $libellesAction = ['confirmee' => 'Confirmer la commande', 'expediee' => 'Marquer comme expédiée', 'livree' => 'Marquer comme livrée', 'annulee' => 'Annuler la commande'];
-$messagesClient = [
-    'nouvelle' => 'Bonjour ' . $commande['client_nom'] . ', nous avons bien reçu ta commande ' . $commande['reference'] . ' (' . prix($commande['total']) . '). Nous la confirmons très vite !',
-    'confirmee' => 'Bonjour ' . $commande['client_nom'] . ', ta commande ' . $commande['reference'] . ' est confirmée. Nous te prévenons dès qu\'elle part en livraison.',
-    'expediee' => 'Bonjour ' . $commande['client_nom'] . ', ta commande ' . $commande['reference'] . ' est en route ! Prévois ' . prix($commande['total']) . ' à la livraison.',
-    'livree' => 'Merci ' . $commande['client_nom'] . ' pour ta commande ' . $commande['reference'] . ' ! N\'hésite pas à nous envoyer une photo de ta tenue.',
-    'annulee' => 'Bonjour ' . $commande['client_nom'] . ', ta commande ' . $commande['reference'] . ' a été annulée. Écris-nous si tu as une question.',
-];
 ?>
 <a class="back" href="<?= admin_url('commandes') ?>"><?= icon('arrow-left', 16) ?> Commandes</a>
 
@@ -21,7 +14,10 @@ $messagesClient = [
   </div>
   <div class="order-actions">
     <a class="btn btn-sm btn-ghost" href="<?= admin_url('commandes/' . $commande['id'] . '/imprimer') ?>" target="_blank" rel="noopener"><?= icon('receipt', 16) ?> <?= $commande['statut'] === 'livree' ? 'Reçu ' . e($commande['recu_numero']) : 'Bon de commande' ?></a>
-    <a class="btn btn-sm btn-wa" href="<?= e(whatsapp_link($commande['client_tel'], $messagesClient[$commande['statut']])) ?>" target="_blank" rel="noopener"><?= icon_whatsapp(16) ?> Écrire au client</a>
+    <a class="btn btn-sm btn-wa" href="<?= e(whatsapp_link($commande['client_tel'], Order::clientMessage($commande, $commande['statut']))) ?>" target="_blank" rel="noopener"><?= icon_whatsapp(16) ?> Écrire au client</a>
+    <?php if (\App\Services\StatusImage::available()): $photoCmd = \App\Services\OrderImage::url($commande); ?>
+      <button class="btn btn-sm btn-ghost" type="button" data-share="<?= e($photoCmd) ?>" data-name="commande-<?= e($commande['reference']) ?>.jpg" data-text="Commande <?= e($commande['reference']) ?>" data-wa="<?= e(whatsapp_link($commande['client_tel'], 'Bonjour, voici la photo de ta commande ' . $commande['reference'] . ' : ' . \App\Services\OrderImage::pageUrl($commande))) ?>"><?= icon('share', 16) ?> Photo de la commande</button>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -61,8 +57,10 @@ $messagesClient = [
     <section class="card">
       <h2 class="card-title">Changer le statut</h2>
       <?php if (!$suivants): ?><p class="muted">Cette commande est terminée.</p><?php endif; ?>
+      <?php $prevenir = setting('prevenir_auto') === '1'; ?>
       <?php foreach ($suivants as $s): ?>
-        <form method="post" action="<?= admin_url('commandes/' . $commande['id'] . '/statut') ?>" <?= $s === 'annulee' ? 'data-confirm="Annuler cette commande ? Le stock sera remis en vente."' : '' ?>>
+        <form method="post" action="<?= admin_url('commandes/' . $commande['id'] . '/statut') ?>" <?= $s === 'annulee' ? 'data-confirm="Annuler cette commande ? Le stock sera remis en vente."' : '' ?>
+          <?php if ($prevenir): ?>data-wa="<?= e(whatsapp_link($commande['client_tel'], Order::clientMessage($commande, $s))) ?>"<?php endif; ?>>
           <?= csrf_field() ?><input type="hidden" name="statut" value="<?= $s ?>">
           <?php if ($s === 'livree'): ?>
             <label class="field"><span>Le client a payé par</span>
@@ -75,9 +73,19 @@ $messagesClient = [
           <button class="btn btn-block <?= $s === 'annulee' ? 'btn-ghost btn-danger' : '' ?>" type="submit"><?= $libellesAction[$s] ?></button>
         </form>
       <?php endforeach; ?>
+      <?php if ($prevenir && $suivants): ?><p class="auto-note"><?= icon_whatsapp(15) ?> Le client est prévenu sur WhatsApp au même clic : le message s'ouvre déjà écrit, il ne reste qu'à l'envoyer.</p><?php endif; ?>
       <?php if ($commande['statut'] === 'livree'): ?><p class="small">Payé par <strong><?= e($commande['mode_paiement']) ?></strong> le <?= date_fr($commande['paye_le']) ?>.</p><?php endif; ?>
       <p class="muted small">« Livrée » vaut paiement reçu : le reçu numéroté est créé. Une annulation remet le stock en vente.</p>
     </section>
+
+    <?php if ($commande['statut'] === 'expediee' && $commande['livreur_token']): $lienLivreur = absolute_url(url('livreur/' . $commande['livreur_token'])); ?>
+      <section class="card card-accent">
+        <h2 class="card-title"><?= icon('truck', 18) ?> Livreur</h2>
+        <p class="muted small">Le livreur reçoit l'adresse, le montant à encaisser et un lien. Sur place, il appuie sur « Livrée » : la commande passe à livrée, le reçu est créé et le stock est à jour, sans que tu touches à rien.</p>
+        <a class="btn btn-block btn-wa" target="_blank" rel="noopener" href="<?= e(whatsapp_link(setting('livreur_whatsapp'), Order::livreurMessage($commande))) ?>"><?= icon_whatsapp(18) ?> Envoyer au livreur</a>
+        <button class="btn btn-block btn-ghost" type="button" data-copy="<?= e($lienLivreur) ?>"><?= icon('copy', 16) ?> Copier le lien</button>
+      </section>
+    <?php endif; ?>
 
     <section class="card">
       <h2 class="card-title">Client</h2>

@@ -36,13 +36,14 @@ final class Auth
         }
         session_regenerate_id(true); // nouvelle session après connexion
         $_SESSION['user_id'] = (int) $user['id'];
+        $_SESSION['admin_vu'] = time();
         Database::query('UPDATE users SET derniere_connexion = NOW() WHERE id = ?', [$user['id']]);
         return true;
     }
 
     public static function logout(): void
     {
-        unset($_SESSION['user_id']);
+        unset($_SESSION['user_id'], $_SESSION['admin_vu']);
         session_regenerate_id(true);
     }
 

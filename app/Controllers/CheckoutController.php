@@ -53,6 +53,13 @@ final class CheckoutController extends Controller
         $this->requirePost();
         $compte = $this->requireCustomer();
 
+        // Anti-abus : pas plus de 3 commandes en attente de confirmation (elles bloquent du stock)
+        $enAttente = (int) \App\Core\Database::value("SELECT COUNT(*) FROM orders WHERE customer_id = ? AND statut = 'nouvelle'", [$compte['id']]);
+        if ($enAttente >= 3) {
+            flash('Tu as déjà 3 commandes en attente de confirmation. Écris-nous sur WhatsApp pour les valider avant d\'en passer une autre.', 'erreur');
+            redirect(url('compte'));
+        }
+
         $client = [
             'nom' => mb_substr($this->input('nom'), 0, 120),
             'telephone' => mb_substr($this->input('telephone'), 0, 30),
@@ -121,6 +128,54 @@ final class CheckoutController extends Controller
             'commande' => $commande,
             'items' => $items,
             'lienWhatsapp' => whatsapp_link(setting('whatsapp'), Order::whatsappMessage($commande, $items)),
+            'imageCommande' => \App\Services\StatusImage::available() ? \App\Services\OrderImage::url($commande) : null,
         ]);
+    }
+
+    /** Page de la photo de commande : WhatsApp lit ses balises og:image et affiche l'image dans la discussion. */
+    public function photo(string $reference): void
+    {
+        $commande = Order::findByReference($reference);
+        $cle = (string) ($_GET['k'] ?? '');
+        if (!$commande || !hash_equals(\App\Services\OrderImage::key($commande['reference']), $cle)) {
+            http_response_code(404);
+            exit('Page introuvable.');
+        }
+        header('X-Robots-Tag: noindex');
+        $paye = $commande['statut'] === 'livree' && $commande['recu_numero'];
+        $image = \App\Services\OrderImage::url($commande) . '&v=' . substr(md5($commande['statut'] . $commande['recu_numero']), 0, 6);
+        $this->view('shop/order_photo', [
+            'titre' => ($paye ? 'Reçu ' . $commande['recu_numero'] : 'Commande ' . $commande['reference']),
+            'commande' => $commande,
+            'image' => $image,
+            'paye' => $paye,
+            'og' => [
+                'titre' => $paye ? 'Reçu ' . $commande['recu_numero'] . ' : PAYÉ' : 'Commande ' . $commande['reference'] . ' : ' . statut_label($commande['statut']),
+                'description' => prix($commande['total']) . ($paye ? ' payés' : ' à payer à la livraison') . ', ' . $commande['client_nom'],
+                'image' => $image,
+            ],
+        ]);
+    }
+
+    /** Image récapitulative de la commande, protégée par sa clé (lien envoyé sur WhatsApp). */
+    public function image(string $reference): void
+    {
+        $commande = Order::findByReference($reference);
+        $cle = (string) ($_GET['k'] ?? '');
+        if (!$commande || !hash_equals(\App\Services\OrderImage::key($commande['reference']), $cle)) {
+            http_response_code(404);
+            exit('Image introuvable.');
+        }
+        $fichier = \App\Services\OrderImage::path($commande, Order::items((int) $commande['id']));
+        if (!$fichier) {
+            http_response_code(404);
+            exit('Image indisponible.');
+        }
+        header('Content-Type: image/jpeg');
+        header('Content-Length: ' . filesize($fichier));
+        header('Cache-Control: private, max-age=600');
+        header('X-Robots-Tag: noindex');
+        header('Content-Disposition: inline; filename="commande-' . $commande['reference'] . '.jpg"');
+        readfile($fichier);
     }
 }

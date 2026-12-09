@@ -10,6 +10,7 @@ use App\Controllers\ShopController;
 use App\Controllers\CartController;
 use App\Controllers\CheckoutController;
 use App\Controllers\AccountController;
+use App\Controllers\CourierController;
 use App\Controllers\PageController;
 use App\Controllers\Admin\AuthController;
 use App\Controllers\Admin\DashboardController;
@@ -20,6 +21,7 @@ use App\Controllers\Admin\CouponController;
 use App\Controllers\Admin\ZoneController;
 use App\Controllers\Admin\CustomerController;
 use App\Controllers\Admin\SettingController;
+use App\Controllers\Admin\StatusController;
 
 $r = new Router();
 
@@ -31,6 +33,8 @@ $r->get('produit/{id}', [ShopController::class, 'show']);
 $r->get('produit/{id}/{slug}', [ShopController::class, 'show']);
 
 $r->get('panier', [CartController::class, 'index']);
+$r->get('statut/{id}', [ShopController::class, 'statusImage']);
+$r->post('alerte-stock', [ShopController::class, 'alert']);
 $r->post('panier/ajouter', [CartController::class, 'add']);
 $r->post('panier/modifier', [CartController::class, 'update']);
 $r->post('panier/retirer', [CartController::class, 'remove']);
@@ -40,6 +44,8 @@ $r->post('panier/code-promo/retirer', [CartController::class, 'removeCoupon']);
 $r->get('commande', [CheckoutController::class, 'index']);
 $r->post('commande', [CheckoutController::class, 'store']);
 $r->get('commande/merci/{slug}', [CheckoutController::class, 'thanks']);
+$r->get('commande/image/{slug}', [CheckoutController::class, 'image']);
+$r->get('commande/photo/{slug}', [CheckoutController::class, 'photo']);
 
 // Espace client
 $r->get('connexion', [AccountController::class, 'login']);
@@ -51,6 +57,9 @@ $r->get('compte', [AccountController::class, 'index']);
 $r->post('compte', [AccountController::class, 'update']);
 $r->post('compte/mot-de-passe', [AccountController::class, 'password']);
 $r->get('compte/recu/{slug}', [AccountController::class, 'receipt']);
+// Livreur : lien secret reçu sur WhatsApp
+$r->get('livreur/{slug}', [CourierController::class, 'show']);
+$r->post('livreur/{slug}', [CourierController::class, 'deliver']);
 // Anciennes adresses : le suivi se fait maintenant dans « Mon compte »
 $r->get('suivi', [AccountController::class, 'index']);
 
@@ -100,7 +109,10 @@ $r->post("$a/livraison/{id}", [ZoneController::class, 'update']);
 $r->post("$a/livraison/{id}/basculer", [ZoneController::class, 'toggle']);
 $r->post("$a/livraison/{id}/supprimer", [ZoneController::class, 'destroy']);
 
+$r->get("$a/statuts", [StatusController::class, 'index']);
+$r->post("$a/alertes/{id}/prevenu", [DashboardController::class, 'alertNotified']);
 $r->get("$a/clients", [CustomerController::class, 'index']);
+$r->post("$a/clients/{id}/mot-de-passe", [CustomerController::class, 'resetPassword']);
 
 $r->get("$a/parametres", [SettingController::class, 'index']);
 $r->post("$a/parametres", [SettingController::class, 'update']);

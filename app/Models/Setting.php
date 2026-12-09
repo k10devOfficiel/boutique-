@@ -21,6 +21,11 @@ final class Setting
         'horaires' => 'Du lundi au samedi, 9h à 20h',
         'livraison_gratuite_des' => '0',
         'stock_alerte' => '3',
+        'fidelite_toutes' => '5',     // la 5e commande est récompensée (0 = programme désactivé)
+        'fidelite_remise' => '10',    // en %
+        'prevenir_auto' => '1',       // ouvrir WhatsApp vers le client à chaque changement de statut
+        'livreur_whatsapp' => '',     // numéro du livreur habituel (facultatif)
+        'bilan_whatsapp' => '',       // numéro qui reçoit le bilan du soir (associé, gérant...)
         'annonce' => '',
         'facebook' => '',
         'instagram' => '',

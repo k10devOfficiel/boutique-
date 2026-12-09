@@ -101,6 +101,23 @@ final class Product
         return ['items' => $items, 'total' => $total, 'page' => $page, 'pages' => $pages];
     }
 
+    /**
+     * Articles de la vitrine animée de l'accueil : ceux qui ont une photo détourée et du stock.
+     * S'il n'y en a aucun, on prend les articles en vedette avec leur photo normale.
+     */
+    public static function showcase(int $limite = 6): array
+    {
+        $produits = Database::all(
+            self::SELECT . " WHERE p.actif = 1 AND p.vitrine_image IS NOT NULL
+               AND EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.stock > 0)
+             ORDER BY (p.prix_promo IS NOT NULL) DESC, p.en_vedette DESC, p.id LIMIT " . max(1, $limite)
+        );
+        if (!$produits) {
+            $produits = self::featured($limite);
+        }
+        return $produits;
+    }
+
     public static function find(int $id, bool $actifSeulement = true): ?array
     {
         return Database::one(self::SELECT . ' WHERE p.id = ?' . ($actifSeulement ? ' AND p.actif = 1' : ''), [$id]);

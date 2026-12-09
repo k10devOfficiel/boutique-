@@ -17,7 +17,19 @@ $whatsapp = setting('whatsapp');
   <?= theme_script() ?>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e(($titre ?? '') !== '' ? $titre . ' | ' . $nomBoutique : $nomBoutique . ' | ' . setting('slogan')) ?></title>
-  <meta name="description" content="<?= e(setting('slogan')) ?>">
+  <meta name="description" content="<?= e($og['description'] ?? setting('slogan')) ?>">
+  <?php /* Aperçu des liens sur WhatsApp : titre, texte et image de la page */ ?>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="<?= e($nomBoutique) ?>">
+  <meta property="og:title" content="<?= e($og['titre'] ?? (($titre ?? '') !== '' ? $titre . ' | ' . $nomBoutique : $nomBoutique)) ?>">
+  <meta property="og:description" content="<?= e($og['description'] ?? setting('slogan')) ?>">
+  <meta property="og:url" content="<?= e(absolute_url(strtok($_SERVER['REQUEST_URI'] ?? '/', '#'))) ?>">
+  <?php if (!empty($og['image'])): ?>
+  <meta property="og:image" content="<?= e($og['image']) ?>">
+  <meta property="og:image:type" content="image/jpeg">
+  <?php if (!empty($og['largeur'])): ?><meta property="og:image:width" content="<?= (int) $og['largeur'] ?>"><meta property="og:image:height" content="<?= (int) $og['hauteur'] ?>"><?php endif; ?>
+  <meta name="twitter:card" content="summary_large_image">
+  <?php endif; ?>
   <meta name="theme-color" content="#2A060B">
   <meta name="color-scheme" content="light dark">
   <meta name="csrf" content="<?= e(\App\Core\Csrf::token()) ?>">
@@ -28,7 +40,7 @@ $whatsapp = setting('whatsapp');
 </head>
 <body>
   <?php if ($annonce !== ''): ?>
-    <div class="announce"><?= icon('truck', 16) ?> <?= e($annonce) ?></div>
+    <div class="announce"><?= e($annonce) ?></div>
   <?php endif; ?>
 
   <header class="header" data-header>
@@ -78,9 +90,9 @@ $whatsapp = setting('whatsapp');
       <?php endforeach; ?>
       <a href="<?= url('boutique', ['promo' => 1, 'tri' => 'promo']) ?>" class="nav-promo">Promotions</a>
       <hr>
-      <a href="<?= url($compte ? 'compte' : 'connexion') ?>"><?= icon('user', 18) ?> <?= $compte ? 'Mon compte et mes reçus' : 'Connexion ou inscription' ?></a>
-      <a href="<?= url('livraison') ?>"><?= icon('truck', 18) ?> Livraison</a>
-      <a href="<?= url('contact') ?>"><?= icon('chat', 18) ?> Contact</a>
+      <a href="<?= url($compte ? 'compte' : 'connexion') ?>"><?= $compte ? 'Mon compte et mes reçus' : 'Connexion ou inscription' ?></a>
+      <a href="<?= url('livraison') ?>">Livraison</a>
+      <a href="<?= url('contact') ?>">Contact</a>
     </div>
   </div>
 
@@ -95,22 +107,14 @@ $whatsapp = setting('whatsapp');
     <?= $contenu ?>
   </main>
 
-  <section class="reassurance">
-    <div class="container reassurance-in">
-      <div><?= icon('truck', 26) ?><strong>Livraison rapide</strong><span>Partout à Abidjan et dans le pays</span></div>
-      <div><?= icon_whatsapp(26) ?><strong>Commande sur WhatsApp</strong><span>Ton message est déjà écrit</span></div>
-      <div><?= icon('shield', 26) ?><strong>Paiement à la livraison</strong><span>Tu paies quand tu reçois</span></div>
-      <div><?= icon('receipt', 26) ?><strong>Reçu à chaque achat</strong><span>Échange sous 48 h avec ton reçu</span></div>
-    </div>
-  </section>
 
   <footer class="footer">
     <div class="container footer-in">
       <div>
         <p class="logo logo-light"><?= e($mots[0]) ?><?php if (isset($mots[1])): ?> <span><?= e($mots[1]) ?></span><?php endif; ?></p>
         <p><?= e(setting('slogan')) ?></p>
-        <p class="footer-info"><?= icon('map', 16) ?> <?= e(setting('adresse')) ?></p>
-        <p class="footer-info"><?= icon('clock', 16) ?> <?= e(setting('horaires')) ?></p>
+        <p class="footer-info"><?= e(setting('adresse')) ?></p>
+        <p class="footer-info"><?= e(setting('horaires')) ?></p>
       </div>
       <div>
         <h3>Boutique</h3>
@@ -144,6 +148,10 @@ $whatsapp = setting('whatsapp');
   <a class="wa-float" href="<?= e(whatsapp_link($whatsapp, 'Bonjour ' . $nomBoutique . ', j\'ai une question.')) ?>" target="_blank" rel="noopener" aria-label="Nous écrire sur WhatsApp"><?= icon_whatsapp(28) ?></a>
   <div class="toast" data-toast role="status" aria-live="polite" hidden></div>
 
+  <script src="<?= asset('vendor/gsap/gsap.min.js') ?>" defer></script>
+  <script src="<?= asset('vendor/gsap/ScrollTrigger.min.js') ?>" defer></script>
+  <script src="<?= asset('vendor/gsap/SplitText.min.js') ?>" defer></script>
   <script src="<?= asset('js/shop.js') ?>" defer></script>
+  <script src="<?= asset('js/motion.js') ?>" defer></script>
 </body>
 </html>

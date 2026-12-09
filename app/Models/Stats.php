@@ -104,6 +104,53 @@ final class Stats
         ];
     }
 
+    /** Bilan du jour, prêt à envoyer sur WhatsApp. */
+    public static function dailyReport(): array
+    {
+        $o = Database::one(
+            "SELECT COUNT(*) AS recues,
+                    COALESCE(SUM(CASE WHEN statut IN ('confirmee','expediee','livree') THEN total END), 0) AS ca
+             FROM orders WHERE DATE(created_at) = CURDATE()"
+        );
+        $encaisse = Database::one(
+            "SELECT COUNT(*) AS nb, COALESCE(SUM(total), 0) AS montant FROM orders WHERE statut = 'livree' AND DATE(paye_le) = CURDATE()"
+        );
+        $modes = Database::all(
+            "SELECT mode_paiement, SUM(total) AS montant FROM orders WHERE statut = 'livree' AND DATE(paye_le) = CURDATE() GROUP BY mode_paiement ORDER BY montant DESC"
+        );
+        $top = Database::one(
+            "SELECT oi.nom, SUM(oi.quantite) AS qte FROM order_items oi JOIN orders o ON o.id = oi.order_id
+             WHERE DATE(o.created_at) = CURDATE() AND o.statut <> 'annulee' GROUP BY oi.nom ORDER BY qte DESC LIMIT 1"
+        );
+        $c = Order::countByStatus();
+        return [
+            'recues' => (int) $o['recues'],
+            'ca' => (int) $o['ca'],
+            'livrees' => (int) $encaisse['nb'],
+            'encaisse' => (int) $encaisse['montant'],
+            'modes' => $modes,
+            'top' => $top,
+            'a_confirmer' => (int) $c['nouvelle'],
+            'en_route' => (int) $c['expediee'],
+            'ruptures' => (int) Database::value('SELECT COUNT(*) FROM product_variants v JOIN products p ON p.id = v.product_id WHERE p.actif = 1 AND v.stock <= 0'),
+        ];
+    }
+
+    public static function dailyMessage(array $b): string
+    {
+        $m = 'Bilan du ' . date('d/m/Y') . ' (' . setting('boutique_nom') . ")\n\n"
+            . 'Commandes reçues : ' . $b['recues'] . "\n"
+            . "Chiffre d'affaires du jour : " . prix($b['ca']) . "\n"
+            . 'Encaissé (' . $b['livrees'] . ' livraison' . ($b['livrees'] > 1 ? 's' : '') . ') : ' . prix($b['encaisse']) . "\n";
+        foreach ($b['modes'] as $mode) {
+            $m .= '  ' . $mode['mode_paiement'] . ' : ' . prix($mode['montant']) . "\n";
+        }
+        if ($b['top']) {
+            $m .= 'Article du jour : ' . $b['top']['nom'] . ' (' . $b['top']['qte'] . ")\n";
+        }
+        return $m . "\nÀ confirmer : " . $b['a_confirmer'] . "\nEn livraison : " . $b['en_route'] . "\nTailles épuisées : " . $b['ruptures'];
+    }
+
     /** Courbe du CA : par jour (ou par mois sur 12 mois), avec les jours vides à 0. */
     public static function series(string $periode): array
     {

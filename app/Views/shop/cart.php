@@ -60,7 +60,9 @@
       <aside class="summary">
         <h2>Récapitulatif</h2>
         <div class="sum-row"><span>Sous-total (<?= $panier['nombre'] ?> article<?= $panier['nombre'] > 1 ? 's' : '' ?>)</span><span><?= prix($panier['sous_total']) ?></span></div>
-        <?php if ($panier['coupon']): ?>
+        <?php if ($panier['fidelite']): ?>
+          <div class="sum-row sum-discount"><span><?= icon('star', 15) ?> <?= e($panier['libelle_remise']) ?></span><span>-<?= prix($panier['remise']) ?></span></div>
+        <?php elseif ($panier['coupon']): ?>
           <div class="sum-row sum-discount">
             <span><?= icon('tag', 15) ?> <?= e($panier['coupon']['code']) ?> (<?= e(Coupon::label($panier['coupon'])) ?>)
               <form method="post" action="<?= url('panier/code-promo/retirer') ?>" class="inline"><?= csrf_field() ?><button class="link-btn" type="submit">retirer</button></form>
@@ -77,6 +79,7 @@
         <?php endif; ?>
         <div class="sum-row"><span>Livraison</span><span class="muted">calculée à l'étape suivante</span></div>
         <div class="sum-total"><span>Total</span><strong><?= prix($panier['sous_total'] - $panier['remise']) ?></strong></div>
+        <?= View::partial('loyalty', ['info' => $panier['info_fidelite']]) ?>
         <a class="btn btn-lg btn-block" href="<?= url('commande') ?>">Passer la commande <?= icon('arrow-right', 18) ?></a>
         <p class="sum-note"><?= icon_whatsapp(16) ?> Ta commande sera envoyée sur WhatsApp. Paiement à la livraison.</p>
       </aside>

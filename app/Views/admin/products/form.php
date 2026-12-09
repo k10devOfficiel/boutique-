@@ -103,6 +103,17 @@ $checked = fn(string $champ, int $defaut) => old('nom', null) !== null ? isset($
         <div class="photo-preview" data-photo-preview></div>
       </section>
 
+      <section class="card">
+        <h2 class="card-title">Vitrine animée de l'accueil</h2>
+        <p class="muted small">Ajoute une photo détourée (PNG ou WebP au fond transparent) pour que l'article passe dans la grande vitrine. Le fond prend la couleur choisie.</p>
+        <?php if (!empty($produit['vitrine_image'])): ?>
+          <div class="vitrine-apercu" style="background: <?= e($produit['vitrine_couleur'] ?: '#2A060B') ?>"><img src="<?= e(photo($produit['vitrine_image'])) ?>" alt=""></div>
+          <label class="check"><input type="checkbox" name="vitrine_retirer" value="1"> Retirer de la vitrine</label>
+        <?php endif; ?>
+        <label class="field"><span>Photo détourée</span><input type="file" name="vitrine" accept="image/png,image/webp"></label>
+        <label class="field"><span>Couleur du fond</span><input type="color" name="vitrine_couleur" value="<?= e($produit['vitrine_couleur'] ?? '#2A060B') ?>"></label>
+      </section>
+
       <button class="btn btn-block btn-lg" type="submit"><?= $id ? 'Enregistrer les modifications' : 'Ajouter le produit' ?></button>
     </div>
   </div>

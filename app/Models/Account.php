@@ -105,6 +105,42 @@ final class Account
         return true;
     }
 
+    /**
+     * Programme de fidélité automatique : toutes les N commandes, la suivante a une remise.
+     * Ex. N = 5 : après 4 commandes livrées, la 5e est à -10 %. Rien à gérer pour le vendeur.
+     */
+    public static function fidelite(int $id): array
+    {
+        $n = (int) Setting::get('fidelite_toutes', '5');
+        $pct = max(0, min(50, (int) Setting::get('fidelite_remise', '10')));
+        if ($n < 2 || $pct === 0) {
+            return ['actif' => false, 'disponible' => false, 'tampons' => 0, 'cible' => 0, 'remise' => 0];
+        }
+        $cible = $n - 1;
+        $c = Database::one(
+            "SELECT COALESCE(SUM(statut = 'livree' AND (coupon_code IS NULL OR coupon_code <> 'FIDELITE')), 0) AS tampons,
+                    COALESCE(SUM(coupon_code = 'FIDELITE' AND statut <> 'annulee'), 0) AS utilises
+             FROM orders WHERE customer_id = ?",
+            [$id]
+        );
+        $tampons = (int) $c['tampons'];
+        $utilises = (int) $c['utilises'];
+        $disponible = intdiv($tampons, $cible) > $utilises;
+        return [
+            'actif' => true,
+            'disponible' => $disponible,
+            'tampons' => $disponible ? $cible : max(0, min($cible - 1, $tampons - $utilises * $cible)),
+            'cible' => $cible,
+            'remise' => $pct,
+        ];
+    }
+
+    /** Mot de passe défini par le vendeur (code provisoire). */
+    public static function setPassword(int $id, string $motDePasse): void
+    {
+        Database::query('UPDATE customers SET mot_de_passe = ? WHERE id = ?', [password_hash($motDePasse, PASSWORD_DEFAULT), $id]);
+    }
+
     /** Les commandes du client, la plus récente d'abord. */
     public static function orders(int $id): array
     {
@@ -121,8 +157,15 @@ final class Account
         $where = '';
         $params = [];
         if ($q !== '') {
-            $where = ' WHERE c.nom LIKE ? OR c.telephone LIKE ?';
-            $params = ["%$q%", '%' . self::digits($q) . '%'];
+            // Recherche par nom, et par téléphone seulement si la saisie contient des chiffres
+            // (sinon « %% » ferait remonter tous les clients).
+            $where = ' WHERE c.nom LIKE ?';
+            $params = ["%$q%"];
+            $chiffres = self::digits($q);
+            if ($chiffres !== '') {
+                $where .= ' OR c.telephone LIKE ?';
+                $params[] = "%$chiffres%";
+            }
         }
         return Database::all(
             "SELECT c.id, c.nom, c.telephone, c.created_at, c.derniere_connexion, z.nom AS zone,

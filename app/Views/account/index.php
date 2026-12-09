@@ -13,7 +13,7 @@ $depense = array_sum(array_map(fn($c) => $c['statut'] === 'livree' ? (int) $c['t
       <p class="page-sub"><?= e(tel_fr($client['telephone'])) ?>, client depuis <?= e(date_fr($client['created_at'], false)) ?></p>
     </div>
     <form method="post" action="<?= url('deconnexion') ?>">
-      <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit"><?= icon('logout', 16) ?> Déconnexion</button>
+      <?= csrf_field() ?><button class="btn btn-ghost btn-sm" type="submit">Déconnexion</button>
     </form>
   </div>
 </section>
@@ -24,6 +24,8 @@ $depense = array_sum(array_map(fn($c) => $c['statut'] === 'livree' ? (int) $c['t
     <div><strong><?= count($enCours) ?></strong><span>en cours</span></div>
     <div><strong><?= prix($depense, 'F') ?></strong><span>payés</span></div>
   </div>
+
+  <?= \App\Core\View::partial('loyalty', ['info' => \App\Models\Account::fidelite((int) $client['id'])]) ?>
 
   <section>
     <h2 class="block-title">Mes commandes</h2>
@@ -54,7 +56,7 @@ $depense = array_sum(array_map(fn($c) => $c['statut'] === 'livree' ? (int) $c['t
           <?php endif; ?>
           <footer class="order-bottom">
             <div class="order-total"><span><?= $c['statut'] === 'livree' ? 'Payé' : ($c['statut'] === 'annulee' ? 'Annulée' : 'À payer à la livraison') ?></span><strong><?= prix($c['total']) ?></strong></div>
-            <a class="btn btn-sm btn-ghost" href="<?= url('compte/recu/' . $c['reference']) ?>"><?= icon('receipt', 16) ?> <?= $c['statut'] === 'livree' ? 'Mon reçu' : 'Bon de commande' ?></a>
+            <a class="btn btn-sm btn-ghost" href="<?= url('compte/recu/' . $c['reference']) ?>"><?= $c['statut'] === 'livree' ? 'Mon reçu' : 'Bon de commande' ?></a>
           </footer>
         </article>
       <?php endforeach; ?>
@@ -79,7 +81,7 @@ $depense = array_sum(array_map(fn($c) => $c['statut'] === 'livree' ? (int) $c['t
     </form>
     <form class="panel" method="post" action="<?= url('compte/mot-de-passe') ?>">
       <?= csrf_field() ?>
-      <h3 class="panel-title"><?= icon('lock', 18) ?> Mot de passe</h3>
+      <h3 class="panel-title">Mot de passe</h3>
       <label class="field"><span>Mot de passe actuel</span><input name="actuel" type="password" required autocomplete="current-password"></label>
       <label class="field"><span>Nouveau mot de passe</span><input name="nouveau" type="password" required minlength="6" autocomplete="new-password"></label>
       <button class="btn btn-dark btn-block" type="submit">Changer le mot de passe</button>

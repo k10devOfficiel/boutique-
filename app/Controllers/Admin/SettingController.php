@@ -33,6 +33,19 @@ final class SettingController extends AdminController
         }
         $valeurs['livraison_gratuite_des'] = (string) max(0, (int) ($valeurs['livraison_gratuite_des'] ?? 0));
         $valeurs['stock_alerte'] = (string) max(0, (int) ($valeurs['stock_alerte'] ?? 3));
+        foreach (['fidelite_toutes' => [0, 20], 'fidelite_remise' => [0, 50]] as $cle => [$min, $max]) {
+            if (isset($valeurs[$cle])) {
+                $valeurs[$cle] = (string) max($min, min($max, (int) $valeurs[$cle]));
+            }
+        }
+        if (isset($valeurs['prevenir_auto'])) {
+            $valeurs['prevenir_auto'] = $valeurs['prevenir_auto'] === '1' ? '1' : '0';
+        }
+        foreach (['livreur_whatsapp', 'bilan_whatsapp'] as $cle) {
+            if (isset($valeurs[$cle])) {
+                $valeurs[$cle] = preg_replace('/\D/', '', $valeurs[$cle]);
+            }
+        }
         Setting::save($valeurs);
         flash('Paramètres enregistrés.');
         redirect(admin_url('parametres'));

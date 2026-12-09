@@ -41,12 +41,12 @@ $question = 'Bonjour, j\'ai une question sur l\'article « ' . $produit['nom'] .
 
     <div class="product-info">
       <a class="product-cat" href="<?= url('categorie/' . $produit['categorie_slug']) ?>"><?= e($produit['categorie']) ?></a>
-      <h1><?= e($produit['nom']) ?></h1>
+      <h1 data-split-title><?= e($produit['nom']) ?></h1>
       <div class="product-price">
         <strong><?= prix($produit['prix_effectif']) ?></strong>
         <?php if ($promo): ?><s><?= prix($produit['prix']) ?></s><span class="save">Tu économises <?= prix($produit['prix'] - $produit['prix_promo']) ?></span><?php endif; ?>
       </div>
-      <?php if ((int) $produit['ventes'] > 0): ?><p class="social-proof"><?= icon('trending', 16) ?> <?= nombre($produit['ventes']) ?> vendu<?= $produit['ventes'] > 1 ? 's' : '' ?> récemment</p><?php endif; ?>
+      <?php if ((int) $produit['ventes'] > 0): ?><p class="social-proof"><?= nombre($produit['ventes']) ?> vendu<?= $produit['ventes'] > 1 ? 's' : '' ?> récemment</p><?php endif; ?>
 
       <form class="buy" method="post" action="<?= url('panier/ajouter') ?>" data-buy data-stocks='<?= e(json_encode($stocks, JSON_UNESCAPED_UNICODE)) ?>'>
         <?= csrf_field() ?>
@@ -81,7 +81,6 @@ $question = 'Bonjour, j\'ai une question sur l\'article « ' . $produit['nom'] .
 
         <?php if ($epuise): ?>
           <button class="btn btn-lg btn-block" type="button" disabled>Article épuisé</button>
-          <a class="btn btn-wa btn-block" href="<?= e(whatsapp_link(setting('whatsapp'), 'Bonjour, l\'article « ' . $produit['nom'] . ' » est épuisé. Pouvez-vous me prévenir quand il revient ?')) ?>" target="_blank" rel="noopener"><?= icon_whatsapp(20) ?> Être prévenu du retour</a>
         <?php else: ?>
           <div class="buy-row">
             <div class="qty-input">
@@ -89,15 +88,31 @@ $question = 'Bonjour, j\'ai une question sur l\'article « ' . $produit['nom'] .
               <input type="number" name="quantite" value="1" min="1" max="20" aria-label="Quantité" data-qty-input>
               <button type="button" data-qty="1" aria-label="Plus">+</button>
             </div>
-            <button class="btn btn-lg btn-grow" type="submit" data-add disabled><?= icon('bag', 20) ?> Ajouter au panier</button>
+            <button class="btn btn-lg btn-grow" type="submit" data-add disabled>Ajouter au panier</button>
           </div>
         <?php endif; ?>
       </form>
 
+      <?php $epuisees = array_filter($variantes, fn($v) => $v['stock'] <= 0); ?>
+      <?php if ($epuisees): ?>
+        <details class="notify" <?= $epuise ? 'open' : '' ?>>
+          <summary>Ta taille est épuisée ? Préviens-moi à son retour</summary>
+          <form method="post" action="<?= url('alerte-stock') ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="produit_id" value="<?= (int) $produit['id'] ?>">
+            <select name="variante_id" required aria-label="Taille épuisée">
+              <?php foreach ($epuisees as $v): ?><option value="<?= (int) $v['id'] ?>">Taille <?= e($v['taille']) ?><?= $v['couleur'] !== '' ? ', ' . e(mb_strtolower($v['couleur'], 'UTF-8')) : '' ?></option><?php endforeach; ?>
+            </select>
+            <button class="btn btn-dark" type="submit">Me prévenir</button>
+          </form>
+          <p>Tu reçois un message WhatsApp dès qu'elle revient.</p>
+        </details>
+      <?php endif; ?>
+
       <ul class="perks">
-        <li><?= icon('truck', 18) ?> Livraison en 24 h à Abidjan<?= (int) setting('livraison_gratuite_des') > 0 ? ', offerte dès ' . prix(setting('livraison_gratuite_des')) : '' ?></li>
-        <li><?= icon('shield', 18) ?> Paiement à la livraison</li>
-        <li><?= icon('refresh', 18) ?> Échange sous 48 h si la taille ne convient pas</li>
+        <li>Livraison en 24 h à Abidjan<?= (int) setting('livraison_gratuite_des') > 0 ? ', offerte dès ' . prix(setting('livraison_gratuite_des')) : '' ?></li>
+        <li>Paiement à la livraison</li>
+        <li>Échange sous 48 h si la taille ne convient pas</li>
       </ul>
 
       <details class="acc" open>
@@ -109,13 +124,16 @@ $question = 'Bonjour, j\'ai une question sur l\'article « ' . $produit['nom'] .
         <div>Tu reçois ta commande en 24 à 48 h selon ta zone. Tu paies à la livraison, en espèces ou par Mobile Money. <a href="<?= url('livraison') ?>">Voir les frais par zone</a>.</div>
       </details>
       <a class="ask" href="<?= e(whatsapp_link(setting('whatsapp'), $question)) ?>" target="_blank" rel="noopener"><?= icon_whatsapp(18) ?> Une question sur cet article ? Écris-nous</a>
+      <?php if (\App\Services\StatusImage::available()): ?>
+        <button class="ask ask-share" type="button" data-share-img="<?= e(absolute_url(url('statut/' . $produit['id']))) ?>" data-name="<?= e(slugify($produit['nom'])) ?>.jpg" data-text="<?= e(\App\Services\StatusImage::caption($produit)) ?>" data-wa="<?= e('https://wa.me/?text=' . rawurlencode(\App\Services\StatusImage::caption($produit))) ?>"><?= icon('share', 18) ?> Partager sur WhatsApp</button>
+      <?php endif; ?>
     </div>
   </div>
 
   <?php if ($similaires): ?>
     <section class="section">
       <div class="section-head"><h2>Tu aimeras aussi</h2></div>
-      <div class="grid"><?php foreach ($similaires as $p) echo View::partial('product-card', ['p' => $p]); ?></div>
+      <div class="grid" data-reveal-grid><?php foreach ($similaires as $p) echo View::partial('product-card', ['p' => $p]); ?></div>
     </section>
   <?php endif; ?>
 </div>

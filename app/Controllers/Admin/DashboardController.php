@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Stats;
+use App\Models\StockAlert;
 
 /**
  * Tableau de bord : chiffre d'affaires, commandes, panier moyen et classements.
@@ -41,6 +42,17 @@ final class DashboardController extends AdminController
             'alertes' => Product::lowStock(6),
             'enAttente' => Order::countByStatus()['nouvelle'],
             'clients' => Customer::stats(),
+            'retours' => StockAlert::ready(8),
+            'attentes' => StockAlert::waiting(),
+            'bilan' => Stats::dailyReport(),
         ]);
+    }
+
+    /** Le vendeur a prévenu le client (le message WhatsApp s'ouvre au même clic). */
+    public function alertNotified(int $id): void
+    {
+        $this->requirePost();
+        StockAlert::markNotified($id);
+        redirect(admin_url() . '#a-faire');
     }
 }

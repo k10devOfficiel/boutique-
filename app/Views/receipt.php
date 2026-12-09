@@ -55,7 +55,7 @@ $tampon = $recu['paye'] ? 'Payé' : ($recu['annule'] ? 'Annulée' : '');
   <div class="stamp-zone"><?php if ($tampon): ?><div class="stamp" aria-hidden="true"><?= $tampon ?></div><?php endif; ?></div>
   <div class="doc-sum">
     <div><span>Sous-total (<?= $nbArticles ?> article<?= $nbArticles > 1 ? 's' : '' ?>)</span><span><?= prix($commande['sous_total']) ?></span></div>
-    <?php if ($commande['remise'] > 0): ?><div><span>Remise <?= e($commande['coupon_code']) ?></span><span>-<?= prix($commande['remise']) ?></span></div><?php endif; ?>
+    <?php if ($commande['remise'] > 0): ?><div><span><?= $commande['coupon_code'] === 'FIDELITE' ? 'Cadeau fidélité' : 'Remise ' . e($commande['coupon_code']) ?></span><span>-<?= prix($commande['remise']) ?></span></div><?php endif; ?>
     <div><span><?= $commande['mode_livraison'] === 'retrait' ? 'Retrait en boutique' : 'Livraison' ?></span><span><?= $commande['frais_livraison'] > 0 ? prix($commande['frais_livraison']) : 'Offerte' ?></span></div>
     <div class="doc-total"><span><?= e($recu['libelle_total']) ?></span><strong><?= prix($commande['total']) ?></strong></div>
     <?php if ($recu['paye'] && $commande['mode_paiement']): ?>

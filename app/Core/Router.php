@@ -26,7 +26,8 @@ final class Router
         $chemin = trim($chemin, '/');
         // {id} n'accepte que des chiffres, {slug} lettres, chiffres et tirets
         $motif = preg_replace(['/\{id\}/', '/\{(\w+)\}/'], ['(\d+)', '([A-Za-z0-9_-]+)'], $chemin);
-        $this->routes[$methode][] = ['motif' => '#^' . $motif . '$#', 'action' => $action];
+        preg_match_all('/\{(\w+)\}/', $chemin, $noms);
+        $this->routes[$methode][] = ['motif' => '#^' . $motif . '$#', 'action' => $action, 'noms' => $noms[1]];
         return $this;
     }
 
@@ -40,7 +41,12 @@ final class Router
                 array_shift($morceaux);
                 [$classe, $fonction] = $route['action'];
                 $controleur = new $classe();
-                $controleur->$fonction(...array_map(fn($m) => ctype_digit($m) ? (int) $m : $m, $morceaux));
+                // Seuls les {id} deviennent des nombres : un {slug} comme « 123 » reste un texte
+                $valeurs = [];
+                foreach ($morceaux as $i => $m) {
+                    $valeurs[] = ($route['noms'][$i] ?? '') === 'id' ? (int) $m : $m;
+                }
+                $controleur->$fonction(...$valeurs);
                 return;
             }
         }

@@ -51,7 +51,7 @@ function couleur_hex(string $nom): string
         'vert' => '#2E5E4E', 'bleu' => '#1F4E8C', 'jaune' => '#F2B705', 'rose' => '#F29CB4',
         'gris' => '#9A9A9A', 'marron' => '#6B3A20', 'orange' => '#F07C21', 'violet' => '#6A3FA0',
         'kaki' => '#6B6B3A', 'bordeaux' => '#6D0F1F', 'or' => '#C9A227', 'doré' => '#C9A227',
-        'argent' => '#C0C0C0', 'camel' => '#C19A6B', 'bleu nuit' => '#14213D', 'multicolore' => 'conic-gradient(#C8102E,#F2B705,#2E5E4E,#1F4E8C,#C8102E)',
+        'argent' => '#C0C0C0', 'camel' => '#C19A6B', 'bleu nuit' => '#14213D', 'corail' => '#F26B5B', 'turquoise' => '#5FC9BF', 'multicolore' => 'conic-gradient(#C8102E,#F2B705,#2E5E4E,#1F4E8C,#C8102E)',
     ];
     return $couleurs[mb_strtolower(trim($nom), 'UTF-8')] ?? '#CCCCCC';
 }
@@ -128,6 +128,14 @@ function url(string $chemin = '', array $params = []): string
     }
     $params = $chemin !== '' ? ['url' => $chemin] + $params : $params;
     return base_path() . '/index.php' . ($params ? '?' . http_build_query($params) : '');
+}
+
+/** Adresse complète (avec le nom du site), pour les liens envoyés sur WhatsApp. */
+function absolute_url(string $chemin): string
+{
+    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    $hote = preg_replace('/[^A-Za-z0-9.:\-]/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    return ($https ? 'https' : 'http') . '://' . $hote . $chemin;
 }
 
 /** Adresse d'une page de l'espace vendeur. */
@@ -212,6 +220,10 @@ function setting(string $cle, string $defaut = ''): string
 function whatsapp_link(string $numero, string $message = ''): string
 {
     $numero = preg_replace('/\D/', '', $numero);
+    // Numéro ivoirien à 10 chiffres saisi sans indicatif (07 00 00 00 00) : WhatsApp exige +225 devant
+    if (strlen($numero) === 10 && $numero[0] === '0') {
+        $numero = '225' . $numero;
+    }
     // rawurlencode transforme espaces, accents et retours à la ligne pour qu'ils passent dans l'adresse
     return 'https://wa.me/' . $numero . ($message !== '' ? '?text=' . rawurlencode($message) : '');
 }
@@ -228,6 +240,10 @@ function icon(string $nom, int $taille = 20, string $classe = ''): string
         'search' => '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
         'menu' => '<path d="M3 6h18M3 12h18M3 18h18"/>',
         'x' => '<path d="M18 6 6 18M6 6l12 12"/>',
+        'copy' => '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+        'share' => '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+        'download' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+        'bell' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
         'truck' => '<path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
         'shield' => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
         'chat' => '<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z"/>',

@@ -15,7 +15,13 @@ final class HomeController extends Controller
         $this->view('shop/home', [
             'titre' => '',
             'categories' => Category::all(),
-            'vedettes' => Product::featured(3),
+            'vitrine' => Product::showcase(6),
+            // Le look animé (habillage) : les articles du catalogue que porte le modèle
+            'look' => array_values(array_filter([
+                'haut' => Product::find(10),
+                'jean' => Product::find(7),
+                'baskets' => Product::find(22),
+            ])),
             'nouveautes' => Product::newest(8),
             'promos' => Product::onSale(4),
             'chiffres' => [

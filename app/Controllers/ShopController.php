@@ -82,6 +82,12 @@ final class ShopController extends Controller
 
         $this->view('shop/product', [
             'titre' => $produit['nom'],
+            'og' => [
+                'titre' => $produit['nom'] . ' à ' . prix((int) ($produit['prix_promo'] ?: $produit['prix'])),
+                'description' => 'Commande sur WhatsApp, paiement à la livraison. ' . mb_substr((string) $produit['description'], 0, 120),
+                'image' => \App\Services\StatusImage::available() ? absolute_url(url('statut/' . $produit['id'])) : null,
+                'largeur' => 1080, 'hauteur' => 1920,
+            ],
             'produit' => $produit,
             'images' => Product::images($id),
             'variantes' => $variantes,
@@ -89,5 +95,43 @@ final class ShopController extends Controller
             'couleurs' => $couleurs,
             'similaires' => Product::related($produit, 4),
         ]);
+    }
+
+    /** Image de statut WhatsApp d'un article (générée et mise en cache automatiquement). */
+    public function statusImage(int $id): void
+    {
+        $produit = Product::find($id);
+        $fichier = $produit ? \App\Services\StatusImage::path($produit) : null;
+        if (!$fichier) {
+            http_response_code(404);
+            exit('Image indisponible.');
+        }
+        header('Content-Type: image/jpeg');
+        header('Content-Length: ' . filesize($fichier));
+        header('Cache-Control: public, max-age=3600');
+        header('Content-Disposition: inline; filename="statut-' . $id . '.jpg"');
+        readfile($fichier);
+    }
+
+    /** « Préviens-moi au retour » sur une taille épuisée (client connecté). */
+    public function alert(): void
+    {
+        $this->requirePost();
+        $produitId = $this->inputInt('produit_id');
+        if (!\App\Models\Account::check()) {
+            flash('Connecte-toi pour être prévenu du retour de cet article.');
+            redirect(url('connexion', ['retour' => 'produit-' . $produitId]));
+        }
+        $variante = null;
+        foreach (Product::variants($produitId) as $v) {
+            if ((int) $v['id'] === $this->inputInt('variante_id') && $v['stock'] <= 0) {
+                $variante = $v;
+            }
+        }
+        if ($variante) {
+            \App\Models\StockAlert::add((int) $variante['id'], (int) \App\Models\Account::id());
+            flash('C\'est noté ! On t\'écrit sur WhatsApp dès que la taille ' . $variante['taille'] . ' revient.');
+        }
+        redirect(url('produit/' . $produitId));
     }
 }

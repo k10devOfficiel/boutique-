@@ -14,7 +14,7 @@ $nbFiltres = count(array_diff_key($actuels, ['tri' => 1, 'q' => 1]));
 <section class="page-head">
   <div class="container">
     <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= url() ?>">Accueil</a><span>/</span><?php if ($categorie): ?><a href="<?= url('boutique') ?>">Boutique</a><span>/</span><span><?= e($categorie['nom']) ?></span><?php else: ?><span>Boutique</span><?php endif; ?></nav>
-    <h1><?= $filtres['q'] !== '' ? 'Résultats pour « ' . e($filtres['q']) . ' »' : e($categorie['nom'] ?? ($filtres['promo'] ? 'Promotions' : 'Toute la boutique')) ?></h1>
+    <h1 data-split-title><?= $filtres['q'] !== '' ? 'Résultats pour « ' . e($filtres['q']) . ' »' : e($categorie['nom'] ?? ($filtres['promo'] ? 'Promotions' : 'Toute la boutique')) ?></h1>
     <?php if ($categorie && $categorie['description']): ?><p class="page-sub"><?= e($categorie['description']) ?></p><?php endif; ?>
   </div>
 </section>
@@ -101,7 +101,7 @@ $nbFiltres = count(array_diff_key($actuels, ['tri' => 1, 'q' => 1]));
         <a class="btn" href="<?= url('boutique') ?>">Voir toute la boutique</a>
       </div>
     <?php else: ?>
-      <div class="grid grid-3"><?php foreach ($resultat['items'] as $p) echo View::partial('product-card', ['p' => $p]); ?></div>
+      <div class="grid grid-3" data-reveal-grid><?php foreach ($resultat['items'] as $p) echo View::partial('product-card', ['p' => $p]); ?></div>
       <?= View::partial('pagination', ['page' => $resultat['page'], 'pages' => $resultat['pages'], 'lien' => fn($n) => $lien(['page' => $n > 1 ? $n : ''])]) ?>
     <?php endif; ?>
   </div>

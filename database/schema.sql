@@ -6,6 +6,7 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS login_attempts, stock_alerts;
 DROP TABLE IF EXISTS order_status_history, order_items, orders, customers, coupons, delivery_zones,
   product_images, product_variants, products, categories, settings, users;
 
@@ -61,6 +62,8 @@ CREATE TABLE products (
   en_vedette  TINYINT(1)   NOT NULL DEFAULT 0,
   actif       TINYINT(1)   NOT NULL DEFAULT 1, -- 0 = masqué de la boutique
   vues        INT UNSIGNED NOT NULL DEFAULT 0,
+  vitrine_image   VARCHAR(120) NULL,          -- photo détourée (fond transparent) pour l'accueil
+  vitrine_couleur CHAR(7)      NULL,          -- couleur du fond de la vitrine, ex. #4A2213
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -176,11 +179,13 @@ CREATE TABLE orders (
   recu_numero     VARCHAR(20)  NULL,
   mode_paiement   VARCHAR(30)  NULL,
   paye_le         DATETIME     NULL,
+  livreur_token   CHAR(32)     NULL,      -- lien secret envoyé au livreur
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_orders_reference (reference),
   UNIQUE KEY uk_orders_recu (recu_numero),
+  UNIQUE KEY uk_orders_livreur (livreur_token),
   KEY idx_orders_customer (customer_id),
   KEY idx_orders_statut (statut, created_at),
   KEY idx_orders_created (created_at),
@@ -222,4 +227,28 @@ CREATE TABLE order_status_history (
   KEY idx_history_order (order_id),
   CONSTRAINT fk_history_order FOREIGN KEY (order_id)
     REFERENCES orders (id) ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Essais de connexion ratés : freine les attaques par force brute
+-- (par numéro ou identifiant, et par adresse IP), même si l'attaquant efface ses cookies.
+CREATE TABLE login_attempts (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  cle        VARCHAR(140) NOT NULL,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_attempts_cle (cle, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- « Préviens-moi au retour » : un client attend une taille épuisée.
+-- Quand le stock revient, l'alerte apparaît toute seule dans « À faire » du tableau de bord.
+CREATE TABLE stock_alerts (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  variant_id  INT UNSIGNED NOT NULL,
+  customer_id INT UNSIGNED NOT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  notified_at DATETIME     NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_alert (variant_id, customer_id),
+  CONSTRAINT fk_alert_variant FOREIGN KEY (variant_id) REFERENCES product_variants (id) ON DELETE CASCADE,
+  CONSTRAINT fk_alert_customer FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

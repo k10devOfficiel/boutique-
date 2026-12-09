@@ -9,6 +9,7 @@ $mots = explode(' ', $nomBoutique, 2);
 $liens = [
     ['', 'chart', 'Tableau de bord'],
     ['commandes', 'cart', 'Commandes', $attente],
+    ['statuts', 'share', 'Statut WhatsApp'],
     ['produits', 'box', 'Produits'],
     ['categories', 'grid', 'Catégories'],
     ['codes-promo', 'percent', 'Codes promo'],

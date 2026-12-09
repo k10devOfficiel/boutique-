@@ -201,12 +201,25 @@
     setTimeout(() => { location.href = wa.href; }, 1500);
   }
 
-  // ---------- Apparition des sections au défilement ----------
-  const aAnimer = document.querySelectorAll('.section .card, .cat, .steps li');
-  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const obs = new IntersectionObserver((entrees) => entrees.forEach((en) => {
-      if (en.isIntersecting) { en.target.classList.add('is-visible'); obs.unobserve(en.target); }
-    }), { rootMargin: '0px 0px -40px 0px' });
-    aAnimer.forEach((el, i) => { el.classList.add('reveal'); el.style.transitionDelay = (i % 4) * 70 + 'ms'; obs.observe(el); });
-  }
+  // ---------- Partager une image (photo de commande, statut d'un article) ----------
+  // Téléphone (site en https) : menu Partager, on choisit WhatsApp puis la discussion ou « Mon statut ».
+  // Sinon : on télécharge l'image et on explique comment la joindre.
+  document.querySelectorAll('[data-share-img]').forEach((b) => b.addEventListener('click', async () => {
+    const aide = b.closest('section, .panel, div')?.parentElement?.querySelector('[data-share-help]') || document.querySelector('[data-share-help]');
+    try {
+      const blob = await (await fetch(b.dataset.shareImg)).blob();
+      const fichier = new File([blob], b.dataset.name, { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+        await navigator.share({ files: [fichier], text: b.dataset.text || '' });
+        return;
+      }
+    } catch (err) { if (err.name === 'AbortError') return; }
+    // Partage de fichier impossible (site sans https) : on envoie le LIEN sur WhatsApp.
+    // La page liée déclare son image (og:image), WhatsApp l'affiche en grand dans la discussion.
+    if (b.dataset.wa) { location.href = b.dataset.wa; return; }
+    const a = document.createElement('a'); a.href = b.dataset.shareImg; a.download = b.dataset.name; a.click();
+    if (aide) aide.hidden = false;
+  }));
+
+  // Les animations au défilement sont dans motion.js (GSAP).
 })();

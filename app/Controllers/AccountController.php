@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Throttle;
 use App\Models\Account;
 use App\Models\DeliveryZone;
 use App\Models\Order;
@@ -17,7 +18,18 @@ final class AccountController extends Controller
     /** Après connexion, on ne renvoie que vers une page connue (pas de redirection ouverte). */
     private function destination(): string
     {
-        return $this->input('retour') === 'commande' ? url('commande') : url('compte');
+        $retour = $this->input('retour');
+        if (preg_match('/^produit-(\d{1,9})$/', $retour, $m)) {
+            return url('produit/' . $m[1]);
+        }
+        return $retour === 'commande' ? url('commande') : url('compte');
+    }
+
+    /** Paramètre « retour » accepté : commande ou produit-123 (rien d'autre, pas de redirection ouverte). */
+    private function retourParam(): array
+    {
+        $r = $this->input('retour');
+        return $r === 'commande' || preg_match('/^produit-\d{1,9}$/', $r) ? ['retour' => $r] : [];
     }
 
     private function requireCustomer(): array
@@ -35,7 +47,7 @@ final class AccountController extends Controller
         if (Account::check()) {
             redirect($this->destination());
         }
-        $this->view('account/auth', ['titre' => 'Connexion', 'onglet' => 'connexion', 'retour' => $this->input('retour')]);
+        $this->view('account/auth', ['titre' => 'Connexion', 'onglet' => 'connexion', 'retour' => $this->retourParam()['retour'] ?? '']);
         clear_old();
     }
 
@@ -44,7 +56,7 @@ final class AccountController extends Controller
         if (Account::check()) {
             redirect($this->destination());
         }
-        $this->view('account/auth', ['titre' => 'Créer mon compte', 'onglet' => 'inscription', 'retour' => $this->input('retour')]);
+        $this->view('account/auth', ['titre' => 'Créer mon compte', 'onglet' => 'inscription', 'retour' => $this->retourParam()['retour'] ?? '']);
         clear_old();
     }
 
@@ -52,21 +64,22 @@ final class AccountController extends Controller
     {
         $this->requirePost();
         $telephone = $this->input('telephone');
-        $retour = $this->input('retour') === 'commande' ? ['retour' => 'commande'] : [];
+        $retour = $this->retourParam();
         keep_old(['telephone' => $telephone]);
 
-        // Limite simple : 5 essais ratés, puis 5 minutes d'attente
-        $essais = $_SESSION['essais_client'] ?? ['n' => 0, 't' => 0];
-        if ($essais['n'] >= 5 && time() - $essais['t'] < 300) {
-            flash('Trop d\'essais. Réessaie dans quelques minutes.', 'erreur');
+        // 5 échecs par numéro ou 20 par adresse IP en 15 minutes, compté en base (effacer ses cookies n'y change rien)
+        $cles = ['client:' . Account::digits($telephone), 'client-ip:' . Throttle::ip()];
+        if (Throttle::tooMany($cles[0], 5, 15) || Throttle::tooMany($cles[1], 20, 15)) {
+            flash('Trop d\'essais. Réessaie dans 15 minutes, ou écris-nous sur WhatsApp.', 'erreur');
             redirect(url('connexion', $retour));
         }
         if (!Account::attempt($telephone, (string) ($_POST['mot_de_passe'] ?? ''))) {
-            $_SESSION['essais_client'] = ['n' => $essais['n'] + 1, 't' => time()];
+            Throttle::hit($cles[0]);
+            Throttle::hit($cles[1]);
             flash('Numéro ou mot de passe incorrect.', 'erreur');
             redirect(url('connexion', $retour));
         }
-        unset($_SESSION['essais_client']);
+        Throttle::clear($cles[0]);
         clear_old();
         flash('Content de te revoir, ' . explode(' ', Account::current()['nom'])[0] . ' !');
         redirect($this->destination());
@@ -78,8 +91,14 @@ final class AccountController extends Controller
         $nom = mb_substr($this->input('nom'), 0, 120);
         $telephone = $this->input('telephone');
         $mdp = (string) ($_POST['mot_de_passe'] ?? '');
-        $retour = $this->input('retour') === 'commande' ? ['retour' => 'commande'] : [];
+        $retour = $this->retourParam();
         keep_old(['nom' => $nom, 'telephone' => $telephone]);
+
+        // Pas plus de 5 comptes créés par heure depuis la même connexion (robots)
+        if (Throttle::tooMany('inscription-ip:' . Throttle::ip(), 5, 60)) {
+            flash('Trop de comptes créés depuis cette connexion. Réessaie plus tard.', 'erreur');
+            redirect(url('inscription', $retour));
+        }
 
         $erreurs = [];
         if ($nom === '') $erreurs[] = 'Indique ton nom.';
@@ -94,6 +113,7 @@ final class AccountController extends Controller
             redirect(url('inscription', $retour));
         }
 
+        Throttle::hit('inscription-ip:' . Throttle::ip());
         Account::register($nom, $chiffres, $mdp);
         clear_old();
         flash('Ton compte est créé. Bienvenue ' . explode(' ', $nom)[0] . ' !');

@@ -55,7 +55,7 @@ final class Order
                 'remise' => $panier['remise'],
                 'frais_livraison' => $panier['frais'],
                 'total' => $panier['total'],
-                'coupon_code' => $panier['coupon']['code'] ?? null,
+                'coupon_code' => !empty($panier['fidelite']) ? 'FIDELITE' : ($panier['coupon']['code'] ?? null),
             ]);
 
             // Référence lisible : TB-00042
@@ -78,6 +78,11 @@ final class Order
             }
 
             if (!empty($panier['coupon'])) {
+                // Revérifié sous verrou : deux clients ne peuvent pas prendre la dernière utilisation en même temps
+                $c = Database::one('SELECT utilisations, max_utilisations, actif FROM coupons WHERE id = ? FOR UPDATE', [$panier['coupon']['id']]);
+                if (!$c || !$c['actif'] || ($c['max_utilisations'] !== null && $c['utilisations'] >= $c['max_utilisations'])) {
+                    throw new RuntimeException('Le code promo ' . $panier['coupon']['code'] . ' n\'est plus valable. Retire-le de ton panier.');
+                }
                 Database::query('UPDATE coupons SET utilisations = utilisations + 1 WHERE id = ?', [$panier['coupon']['id']]);
             }
 
@@ -140,6 +145,10 @@ final class Order
         }
         Database::transaction(function () use ($o, $statut, $modePaiement) {
             Database::query('UPDATE orders SET statut = ? WHERE id = ?', [$statut, $o['id']]);
+            if ($statut === 'expediee' && empty($o['livreur_token'])) {
+                // Lien secret pour le livreur, créé automatiquement au départ de la commande
+                Database::query('UPDATE orders SET livreur_token = ? WHERE id = ?', [bin2hex(random_bytes(16)), $o['id']]);
+            }
             if ($statut === 'livree') {
                 // Numéro de reçu suivi par année : REC-2026-00001, REC-2026-00002...
                 $annee = date('Y');
@@ -210,30 +219,88 @@ final class Order
     }
 
     /** Message WhatsApp de la commande, déjà rempli. */
-    public static function whatsappMessage(array $o, array $items): string
+    public static function findByToken(string $token): ?array
     {
-        $lignes = array_map(
-            fn($i) => '- ' . $i['quantite'] . ' x ' . $i['nom'] . ' (' . $i['taille'] . ($i['couleur'] ? ', ' . mb_strtolower($i['couleur'], 'UTF-8') : '') . ') : ' . prix($i['total'], 'F'),
-            $items
-        );
-        $message = 'Bonjour ' . setting('boutique_nom') . ', je viens de passer la commande *' . $o['reference'] . "* :\n\n"
-            . implode("\n", $lignes) . "\n\n"
-            . 'Sous-total : ' . prix($o['sous_total']) . "\n";
-        if ($o['remise'] > 0) {
-            $message .= 'Remise (' . $o['coupon_code'] . ') : -' . prix($o['remise']) . "\n";
-        }
-        $message .= ($o['mode_livraison'] === 'retrait'
-                ? 'Retrait en boutique' . "\n"
-                : 'Livraison ' . $o['zone_nom'] . ' : ' . ($o['frais_livraison'] > 0 ? prix($o['frais_livraison']) : 'offerte') . "\n")
-            . '*Total : ' . prix($o['total']) . "*\n\n"
-            . 'Nom : ' . $o['client_nom'] . "\n"
-            . 'Téléphone : ' . $o['client_tel'];
-        if ($o['adresse']) {
-            $message .= "\nAdresse : " . $o['adresse'];
-        }
-        if ($o['note']) {
-            $message .= "\nNote : " . $o['note'];
+        return strlen($token) === 32 ? Database::one('SELECT * FROM orders WHERE livreur_token = ?', [$token]) : null;
+    }
+
+    /** Message prêt à envoyer au client quand sa commande passe à $statut. */
+    public static function clientMessage(array $o, string $statut): string
+    {
+        $prenom = explode(' ', trim($o['client_nom']))[0];
+        $boutique = setting('boutique_nom');
+        $compte = absolute_url(url('compte'));
+        $ref = '*' . $o['reference'] . '*';
+        // La photo suit le statut : commande confirmée, puis reçu tamponné PAYÉ après la livraison
+        $photo = \App\Services\StatusImage::available() ? \App\Services\OrderImage::pageUrl($o) : '';
+        $message = match ($statut) {
+            'confirmee' => "Bonjour $prenom, c'est $boutique. Ta commande $ref est confirmée.\n"
+                . ($o['mode_livraison'] === 'retrait'
+                    ? "Elle t'attend en boutique. "
+                    : 'Nous te prévenons dès qu\'elle part en livraison (' . $o['zone_nom'] . '). ')
+                . 'Montant à payer : ' . prix($o['total']) . ".\nSuis-la ici : $compte",
+            'expediee' => "Bonjour $prenom, ta commande $ref est en route ! Le livreur va t'appeler.\n"
+                . 'Prépare ' . prix($o['total']) . ' (espèces, Orange Money, MTN MoMo, Moov Money ou Wave).',
+            'livree' => "Merci $prenom ! Ta commande $ref est livrée et payée.\n"
+                . "Ton reçu est dans ton compte : $compte\nÉchange possible sous 48 h avec ce reçu. À très vite chez $boutique !",
+            'annulee' => "Bonjour $prenom, ta commande $ref a été annulée.\nSi c'est une erreur, réponds simplement à ce message.",
+            default => "Bonjour $prenom, c'est $boutique. Nous avons bien reçu ta commande $ref (" . prix($o['total']) . '). Nous la confirmons très vite !',
+        };
+        // WhatsApp affiche en grand l'image du PREMIER lien du message : la photo passe donc juste après la première ligne
+        if ($photo !== '' && in_array($statut, ['confirmee', 'livree'], true)) {
+            [$debut, $suite] = array_pad(explode("\n", $message, 2), 2, '');
+            $bloc = $statut === 'livree' ? "*Ton reçu PAYÉ :*\n$photo" : "*Ta commande en photo :*\n$photo";
+            $message = $debut . "\n\n" . $bloc . "\n\n" . $suite;
         }
         return $message;
+    }
+
+    /** Message pour le livreur : tout ce qu'il lui faut, avec son lien. */
+    public static function livreurMessage(array $o): string
+    {
+        return 'Livraison ' . $o['reference'] . ' : ' . $o['client_nom'] . ', ' . $o['client_tel'] . "\n"
+            . (\App\Services\StatusImage::available() ? 'Photo de la commande : ' . \App\Services\OrderImage::pageUrl($o) . "\n" : '')
+            . ($o['zone_nom'] ?? '') . ($o['adresse'] ? ', ' . $o['adresse'] : '') . "\n"
+            . 'À encaisser : ' . prix($o['total']) . "\n"
+            . 'Quand c\'est livré, ouvre ce lien et appuie sur « Livrée » : ' . absolute_url(url('livreur/' . $o['livreur_token']));
+    }
+
+    public static function whatsappMessage(array $o, array $items): string
+    {
+        $m = 'Bonjour ' . setting('boutique_nom') . ", je viens de passer une commande.\n\n"
+            . '*COMMANDE ' . $o['reference'] . "*\n"
+            . date_fr($o['created_at']) . "\n\n"
+            . '*ARTICLES (' . array_sum(array_column($items, 'quantite')) . ")*\n";
+        foreach ($items as $n => $i) {
+            $m .= ($n + 1) . '. *' . $i['nom'] . "*\n"
+                . '   Taille ' . $i['taille'] . ($i['couleur'] ? ', ' . mb_strtolower($i['couleur'], 'UTF-8') : '') . "\n"
+                . '   ' . $i['quantite'] . ' x ' . prix($i['prix_unitaire'], 'F') . ' = ' . prix($i['total'], 'F') . "\n";
+        }
+        $m .= "\n*MONTANT*\n"
+            . 'Sous-total : ' . prix($o['sous_total']) . "\n";
+        if ($o['remise'] > 0) {
+            $m .= ($o['coupon_code'] === 'FIDELITE' ? 'Cadeau fidélité' : 'Remise (' . $o['coupon_code'] . ')') . ' : -' . prix($o['remise']) . "\n";
+        }
+        $m .= ($o['mode_livraison'] === 'retrait'
+                ? "Retrait en boutique\n"
+                : 'Livraison ' . $o['zone_nom'] . ' : ' . ($o['frais_livraison'] > 0 ? prix($o['frais_livraison']) : 'offerte') . "\n")
+            . '*Total à payer : ' . prix($o['total']) . "*\n"
+            . "Paiement à la livraison\n\n"
+            . "*LIVRAISON*\n"
+            . 'Nom : ' . $o['client_nom'] . "\n"
+            . 'Téléphone : ' . tel_fr($o['client_tel']);
+        if ($o['mode_livraison'] !== 'retrait') {
+            $m .= "\nZone : " . $o['zone_nom'];
+        }
+        if ($o['adresse']) {
+            $m .= "\nAdresse : " . $o['adresse'];
+        }
+        if ($o['note']) {
+            $m .= "\nNote : " . $o['note'];
+        }
+        if (\App\Services\StatusImage::available()) {
+            $m .= "\n\n*PHOTO DE LA COMMANDE*\n" . \App\Services\OrderImage::pageUrl($o);
+        }
+        return $m;
     }
 }

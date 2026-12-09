@@ -111,6 +111,13 @@ final class ProductController extends AdminController
             if ($e && !in_array($e, $erreurs, true)) $erreurs[] = $e;
         }
         if (!$id && !$photos) $erreurs[] = 'Ajoute au moins une photo.';
+        $vitrine = $_FILES['vitrine'] ?? null;
+        if ($vitrine && $vitrine['error'] !== UPLOAD_ERR_NO_FILE) {
+            $e = Upload::check($vitrine);
+            if ($e) $erreurs[] = 'Vitrine : ' . $e;
+        } else {
+            $vitrine = null;
+        }
 
         if ($erreurs) {
             foreach ($erreurs as $e) flash($e, 'erreur');
@@ -121,6 +128,16 @@ final class ProductController extends AdminController
         $d['prix'] = (int) $d['prix'];
         $d['prix_promo'] = $d['prix_promo'] === '' ? null : (int) $d['prix_promo'];
         $nouvelId = Product::save($id, $d, $variantes);
+
+        // Vitrine de l'accueil : couleur (format #RRGGBB) et photo détourée
+        $couleur = preg_match('/^#[0-9A-Fa-f]{6}$/', $this->input('vitrine_couleur')) ? strtoupper($this->input('vitrine_couleur')) : null;
+        if (!empty($_POST['vitrine_retirer'])) {
+            \App\Core\Database::query('UPDATE products SET vitrine_image = NULL WHERE id = ?', [$nouvelId]);
+        } elseif ($vitrine && ($fichier = Upload::store($vitrine))) {
+            \App\Core\Database::query('UPDATE products SET vitrine_image = ?, vitrine_couleur = ? WHERE id = ?', [$fichier, $couleur, $nouvelId]);
+        } elseif ($couleur) {
+            \App\Core\Database::query('UPDATE products SET vitrine_couleur = ? WHERE id = ?', [$couleur, $nouvelId]);
+        }
 
         $echecs = 0;
         foreach ($photos as $f) {

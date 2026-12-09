@@ -13,9 +13,15 @@ abstract class AdminController extends Controller
 {
     public function __construct()
     {
+        // Déconnexion automatique après 2 heures sans activité
+        if (Auth::check() && time() - ($_SESSION['admin_vu'] ?? time()) > 7200) {
+            Auth::logout();
+            flash('Ta session a expiré. Reconnecte-toi.', 'erreur');
+        }
         if (!Auth::check()) {
             redirect(admin_url(Auth::needsSetup() ? 'installation' : 'connexion'));
         }
+        $_SESSION['admin_vu'] = time();
         // Les pages vendeur ne doivent pas être indexées ni mises en cache
         header('X-Robots-Tag: noindex, nofollow');
         header('Cache-Control: no-store');

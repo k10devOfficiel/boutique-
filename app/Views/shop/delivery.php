@@ -2,7 +2,7 @@
 <div class="container narrow">
   <div class="panel">
     <h2>Frais de livraison par zone</h2>
-    <?php if ((int) setting('livraison_gratuite_des') > 0): ?><p class="flash flash-succes"><?= icon('truck', 18) ?> Livraison offerte dès <?= prix(setting('livraison_gratuite_des')) ?> d'achat.</p><?php endif; ?>
+    <?php if ((int) setting('livraison_gratuite_des') > 0): ?><p class="flash flash-succes">Livraison offerte dès <?= prix(setting('livraison_gratuite_des')) ?> d'achat.</p><?php endif; ?>
     <table class="table">
       <thead><tr><th>Zone</th><th>Délai</th><th class="right">Frais</th></tr></thead>
       <tbody>

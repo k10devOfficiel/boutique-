@@ -28,7 +28,31 @@ $maxZone = max(1, ...array_map('intval', array_column($zones, 'ca') ?: [0]));
 $maxHeure = max(1, ...$heures);
 $totalStatuts = max(1, array_sum($statuts));
 $couleursStatut = ['nouvelle' => '#FFC2C9', 'confirmee' => '#FF8A96', 'expediee' => '#E8173A', 'livree' => '#8E0B21', 'annulee' => '#B9A3A7'];
+$soir = (int) date('G') >= 17;
 ?>
+<section class="todo" id="a-faire">
+  <h2 class="card-title"><?= icon('check', 18) ?> À faire</h2>
+  <ul class="todo-list">
+    <?php if ($enAttente > 0): ?>
+      <li><a href="<?= admin_url('commandes', ['statut' => 'nouvelle']) ?>"><span class="todo-n"><?= (int) $enAttente ?></span> commande<?= $enAttente > 1 ? 's' : '' ?> à confirmer <?= icon('arrow-right', 14) ?></a></li>
+    <?php endif; ?>
+    <?php foreach ($retours as $a): ?>
+      <li class="todo-alert">
+        <span><?= icon('bell', 15) ?> <strong><?= e($a['client_nom']) ?></strong> attend <?= e($a['produit']) ?> (<?= e($a['taille']) ?>) : il est de retour</span>
+        <form method="post" action="<?= admin_url('alertes/' . $a['id'] . '/prevenu') ?>" data-wa="<?= e(whatsapp_link($a['telephone'], \App\Models\StockAlert::message($a))) ?>">
+          <?= csrf_field() ?><button class="btn btn-sm btn-wa" type="submit"><?= icon_whatsapp(15) ?> Prévenir</button>
+        </form>
+      </li>
+    <?php endforeach; ?>
+    <li><a href="<?= admin_url('statuts') ?>"><span class="todo-n"><?= icon('share', 14) ?></span> Statut WhatsApp du jour prêt à publier <?= icon('arrow-right', 14) ?></a></li>
+    <li class="<?= $soir ? 'todo-alert' : '' ?>">
+      <span><?= icon('trending', 15) ?> Bilan du jour : <?= (int) $bilan['recues'] ?> commande<?= $bilan['recues'] > 1 ? 's' : '' ?>, <?= prix($bilan['encaisse']) ?> encaissés</span>
+      <a class="btn btn-sm <?= $soir ? 'btn-wa' : 'btn-ghost' ?>" target="_blank" rel="noopener" href="<?= e(whatsapp_link(setting('bilan_whatsapp'), Stats::dailyMessage($bilan))) ?>"><?= icon_whatsapp(15) ?> Envoyer</a>
+    </li>
+  </ul>
+  <?php if ($attentes > 0): ?><p class="muted small"><?= (int) $attentes ?> client<?= $attentes > 1 ? 's attendent' : ' attend' ?> le retour d'une taille épuisée : dès que tu remets du stock, ils apparaissent ici.</p><?php endif; ?>
+</section>
+
 <div class="toolbar">
   <nav class="tabs">
     <?php foreach (Stats::PERIODES as $cle => $libelle): ?>

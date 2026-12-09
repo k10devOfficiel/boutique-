@@ -25,13 +25,16 @@ spl_autoload_register(function (string $classe): void {
 
 require ROOT . '/app/helpers.php';
 
-// Erreurs : détaillées en développement, message simple en production
-ini_set('display_errors', APP_DEBUG ? '1' : '0');
+// Erreurs : détaillées en développement, message simple en production.
+// Filet de sécurité : même si APP_DEBUG est resté à true, les détails ne s'affichent qu'en local.
+$local = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+define('DEBUG', APP_DEBUG && $local);
+ini_set('display_errors', DEBUG ? '1' : '0');
 error_reporting(E_ALL);
 set_exception_handler(function (Throwable $e): void {
     error_log((string) $e);
     http_response_code(500);
-    if (APP_DEBUG) {
+    if (DEBUG) {
         echo '<pre style="padding:20px;white-space:pre-wrap">' . e((string) $e) . '</pre>';
         return;
     }
@@ -39,6 +42,8 @@ set_exception_handler(function (Throwable $e): void {
 });
 
 // Session sécurisée : cookie inaccessible au JavaScript et limité au site
+ini_set('session.use_strict_mode', '1');   // refuse un identifiant de session inventé
+ini_set('session.use_only_cookies', '1');
 session_name('taboutique');
 session_set_cookie_params([
     'httponly' => true,
@@ -51,3 +56,6 @@ session_start();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
+// La page ne peut être affichée que par notre site, et les formulaires n'envoient que vers notre site
+header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'");

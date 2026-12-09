@@ -60,7 +60,7 @@ $valeur = fn($champ) => old($champ, $client[$champ] ?? '');
         <?php endforeach; ?>
       </ul>
       <div class="sum-row"><span>Sous-total</span><span><?= prix($panier['sous_total']) ?></span></div>
-      <?php if ($panier['remise'] > 0): ?><div class="sum-row sum-discount"><span><?= icon('tag', 15) ?> <?= e($panier['coupon']['code']) ?></span><span>-<?= prix($panier['remise']) ?></span></div><?php endif; ?>
+      <?php if ($panier['remise'] > 0): ?><div class="sum-row sum-discount"><span><?= icon('tag', 15) ?> <?= e($panier['libelle_remise']) ?></span><span>-<?= prix($panier['remise']) ?></span></div><?php endif; ?>
       <div class="sum-row"><span>Livraison</span><span data-frais-label>Choisis ta zone</span></div>
       <div class="sum-total"><span>Total</span><strong data-total><?= prix($panier['sous_total'] - $panier['remise']) ?></strong></div>
       <button class="btn btn-wa btn-lg btn-block" type="submit"><?= icon_whatsapp(22) ?> Commander sur WhatsApp</button>

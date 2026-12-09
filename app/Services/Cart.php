@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Account;
+
 use App\Core\Database;
 use App\Models\Coupon;
 use App\Models\DeliveryZone;
@@ -129,6 +131,21 @@ final class Cart
             }
         }
 
+        // Fidélité : appliquée toute seule si le client y a droit (et si elle vaut plus que son code promo)
+        $fidelite = null;
+        $infoFidelite = null;
+        if (Account::check() && $sousTotal > 0) {
+            $infoFidelite = Account::fidelite((int) Account::id());
+            if ($infoFidelite['disponible']) {
+                $remiseFidelite = intdiv($sousTotal * $infoFidelite['remise'], 100);
+                if ($remiseFidelite > $remise) {
+                    $remise = $remiseFidelite;
+                    $fidelite = $infoFidelite;
+                    $coupon = null;
+                }
+            }
+        }
+
         // Livraison
         $zone = $zoneId ? DeliveryZone::find($zoneId) : null;
         $seuilGratuit = (int) Setting::get('livraison_gratuite_des', '0');
@@ -146,6 +163,9 @@ final class Cart
             'coupon' => $coupon,
             'erreur_coupon' => $erreurCoupon,
             'remise' => $remise,
+            'fidelite' => $fidelite,
+            'info_fidelite' => $infoFidelite,
+            'libelle_remise' => $fidelite ? 'Cadeau fidélité -' . $fidelite['remise'] . ' %' : ($coupon['code'] ?? ''),
             'zone' => $zone,
             'mode' => $mode,
             'frais' => $frais,

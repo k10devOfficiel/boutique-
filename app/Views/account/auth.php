@@ -1,6 +1,6 @@
 <?php
 $inscription = $onglet === 'inscription';
-$params = $retour === 'commande' ? ['retour' => 'commande'] : [];
+$params = $retour !== '' ? ['retour' => $retour] : [];
 ?>
 <div class="container auth">
   <div class="auth-card">
@@ -19,7 +19,7 @@ $params = $retour === 'commande' ? ['retour' => 'commande'] : [];
 
     <form method="post" action="<?= url($inscription ? 'inscription' : 'connexion') ?>" class="auth-form">
       <?= csrf_field() ?>
-      <input type="hidden" name="retour" value="<?= e($retour === 'commande' ? 'commande' : '') ?>">
+      <input type="hidden" name="retour" value="<?= e($retour) ?>">
       <?php if ($inscription): ?>
         <label class="field"><span>Nom et prénom</span><input name="nom" required maxlength="120" autocomplete="name" value="<?= e(old('nom')) ?>" placeholder="Ex. Awa Kouamé"></label>
       <?php endif; ?>
@@ -37,6 +37,6 @@ $params = $retour === 'commande' ? ['retour' => 'commande'] : [];
       <?php if ($inscription): ?>Déjà client ? <a href="<?= url('connexion', $params) ?>">Connecte-toi</a>
       <?php else: ?>Première commande ? <a href="<?= url('inscription', $params) ?>">Crée ton compte</a><?php endif; ?>
     </p>
-    <p class="auth-help"><?= icon('lock', 15) ?> <span>Ton numéro sert uniquement à suivre tes commandes. Mot de passe oublié ? Écris-nous sur <a href="<?= e(whatsapp_link(setting('whatsapp'), 'Bonjour, j\'ai oublié le mot de passe de mon compte.')) ?>" target="_blank" rel="noopener">WhatsApp</a>.</span></p>
+    <p class="auth-help"><span>Ton numéro sert uniquement à suivre tes commandes. Mot de passe oublié ? Écris-nous sur <a href="<?= e(whatsapp_link(setting('whatsapp'), 'Bonjour, j\'ai oublié le mot de passe de mon compte.')) ?>" target="_blank" rel="noopener">WhatsApp</a>.</span></p>
   </div>
 </div>

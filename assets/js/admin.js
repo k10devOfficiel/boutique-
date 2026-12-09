@@ -92,4 +92,39 @@
   });
   ['dragenter', 'dragover'].forEach((ev) => zone?.addEventListener(ev, () => zone.classList.add('is-over')));
   ['dragleave', 'drop'].forEach((ev) => zone?.addEventListener(ev, () => zone.classList.remove('is-over')));
+
+  // ---------- Zones : le bouton Enregistrer s'allume dès qu'une ligne est modifiée ----------
+  document.querySelectorAll('[data-dirty-form]').forEach((f) => {
+    const ligne = f.closest('li');
+    ligne?.querySelectorAll('input[form="' + f.id + '"]').forEach((champ) => champ.addEventListener('input', () => ligne.classList.add('is-dirty')));
+  });
+
+  // ---------- Prévenir le client au même clic que le changement de statut ----------
+  // window.open doit partir du clic lui-même, sinon le navigateur bloque la fenêtre.
+  document.querySelectorAll('form[data-wa]').forEach((f) => f.addEventListener('submit', (e) => {
+    if (e.defaultPrevented) return; // confirmation refusée
+    window.open(f.dataset.wa, '_blank', 'noopener');
+  }));
+
+  // ---------- Copier un lien ----------
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copié'; } catch (err) { window.prompt('Copie ce lien :', b.dataset.copy); }
+  }));
+
+  // ---------- Partager une image de statut (téléphone : menu de partage, donc WhatsApp > Mon statut) ----------
+  document.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      const blob = await (await fetch(b.dataset.share)).blob();
+      const fichier = new File([blob], b.dataset.name, { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+        await navigator.share({ files: [fichier], text: b.dataset.text });
+        return;
+      }
+    } catch (err) { if (err.name === 'AbortError') return; }
+    // Partage de fichier impossible : on envoie le lien sur WhatsApp, qui affiche l'image en aperçu
+    if (b.dataset.wa) { window.open(b.dataset.wa, '_blank', 'noopener'); return; }
+    // Sinon : on télécharge l'image et on copie la légende
+    const a = document.createElement('a'); a.href = b.dataset.share; a.download = b.dataset.name; a.click();
+    try { await navigator.clipboard.writeText(b.dataset.text); b.textContent = 'Image téléchargée, texte copié'; } catch (err) {}
+  }));
 })();

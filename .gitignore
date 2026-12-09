@@ -9,3 +9,9 @@ uploads/*
 
 # Fichiers de génération des données de démo
 database/images.json
+
+# Images de statut générées automatiquement
+uploads/statuts/*.jpg
+
+# Sauvegardes créées par la mise à jour
+database/sauvegarde-*.sql
